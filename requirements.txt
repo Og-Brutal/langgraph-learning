@@ -2,3 +2,4 @@ langgraph
 dotenv
 langchain
 langchain-classic
+langchain-google-genai

@@ -4,3 +4,4 @@ langchain
 langchain-classic
 langchain-google-genai
 pydantic
+streamlit

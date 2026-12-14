@@ -2,20 +2,66 @@ import streamlit as st
 from chatbot_backend import chatbot
 from langchain_core.messages import HumanMessage
 from langchain_core.output_parsers import StrOutputParser
-# st.session_state -> dict -> 
-CONFIG = {'configurable': {'thread_id': 'thread-1'}}
+import uuid
 
 parser=StrOutputParser()
+
+
+# ***************************** Utility Functions *****************************
+
+def generate_thread_id():
+    return str(uuid.uuid4())
+
+def reset_chat():
+    thread_id = generate_thread_id()
+    st.session_state['thread_id'] = thread_id
+    add_thread(thread_id)
+    st.session_state['message_history'] = []
+
+def load_chat_history(thread_id):
+    st.session_state['thread_id'] = thread_id
+    config = {"configurable": {"thread_id": thread_id}}
+    messages = chatbot.get_state(config).values.get("messages", [])
+
+    st.session_state['message_history'] = [
+        {"role": "user" if m.type == "human" else "assistant", "content": m.text}
+        for m in messages
+    ]
+    
+
+def add_thread(thread_id):
+    if thread_id not in st.session_state["chat_threads"]:
+        st.session_state["chat_threads"].append(thread_id)
+
+# ***************************** Session Setup *****************************
 if 'message_history' not in st.session_state:
     st.session_state['message_history'] = []
 
-# loading the conversation history
+if 'thread_id' not in st.session_state:
+    st.session_state['thread_id'] = generate_thread_id()
+
+if "chat_threads" not in st.session_state:
+    st.session_state["chat_threads"] = []
+
+
+
+# ******************************* SideBar Setup *******************************
+
+st.sidebar.title("LangGraph Chatbot")
+if st.sidebar.button("New Chat"):
+    reset_chat()
+st.sidebar.header("Conversation History")
+add_thread(st.session_state['thread_id'])
+for thread_id in st.session_state["chat_threads"][::-1]:
+    st.sidebar.button(f"Thread: {thread_id}", key=thread_id, on_click=load_chat_history, args=(thread_id,))
+
 for message in st.session_state['message_history']:
     with st.chat_message(message['role']):
         st.text(message['content'])
 
 #{'role': 'user', 'content': 'Hi'}
 #{'role': 'assistant', 'content': 'Hi=ello'}
+
 
 user_input = st.chat_input('Type here')
 
@@ -31,7 +77,7 @@ if user_input:
             parser.invoke(message_chunk)
             for message_chunk, meta_data in chatbot.stream(
                 {"messages": [HumanMessage(content=user_input)]},
-                config=CONFIG,
+                config={"configurable": {"thread_id": st.session_state['thread_id']}},
                 stream_mode="messages",
             )
             if message_chunk.text

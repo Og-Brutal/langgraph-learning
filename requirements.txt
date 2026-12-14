@@ -5,3 +5,4 @@ langchain-classic
 langchain-google-genai
 pydantic
 streamlit
+langgraph-checkpoint-sqlite

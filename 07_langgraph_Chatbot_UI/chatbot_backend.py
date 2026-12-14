@@ -30,3 +30,10 @@ graph.add_edge(START, "chat_node")
 graph.add_edge("chat_node", END)
 
 chatbot = graph.compile(checkpointer=checkpointer)
+
+
+
+llm=ChatGoogleGenerativeAI(
+    model="gemini-3.1-flash-lite",
+    temperature=0.7
+)

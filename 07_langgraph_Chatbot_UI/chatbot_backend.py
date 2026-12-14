@@ -36,6 +36,20 @@ graph.add_edge("chat_node", END)
 chatbot = graph.compile(checkpointer=checkpointer)
 
 
+title_conn = sqlite3.connect("chatbot.db", check_same_thread=False)
+title_conn.execute(
+    "CREATE TABLE IF NOT EXISTS thread_titles (thread_id TEXT PRIMARY KEY, title TEXT)"
+)
+
+def save_title(thread_id, title):
+    with title_conn:   # commits automatically
+        title_conn.execute(
+            "INSERT OR REPLACE INTO thread_titles VALUES (?, ?)", (thread_id, title)
+        )
+
+def load_titles():
+    return dict(title_conn.execute("SELECT thread_id, title FROM thread_titles"))
+
 
 
 def retrieve_all_threads():

@@ -1,5 +1,5 @@
 import streamlit as st
-from chatbot_backend import chatbot, llm, retrieve_all_threads
+from chatbot_backend import chatbot, llm, retrieve_all_threads, save_title, load_titles
 from langchain_core.messages import HumanMessage
 from langchain_core.output_parsers import StrOutputParser
 import uuid
@@ -49,9 +49,19 @@ if 'thread_id' not in st.session_state:
 if "chat_threads" not in st.session_state:
     st.session_state["chat_threads"] = retrieve_all_threads()
 
-
 if "thread_titles" not in st.session_state:
-    st.session_state["thread_titles"] = {}
+    titles = load_titles()
+
+    # older chats that have no saved title yet
+    for tid in st.session_state["chat_threads"]:
+        if tid not in titles:
+            config = {"configurable": {"thread_id": tid}}
+            messages = chatbot.get_state(config).values.get("messages", [])
+            if messages:
+                titles[tid] = messages[0].text[:30]
+                save_title(tid, titles[tid])
+
+    st.session_state["thread_titles"] = titles
 # ******************************* SideBar Setup *******************************
 
 st.sidebar.title("LangGraph Chatbot")

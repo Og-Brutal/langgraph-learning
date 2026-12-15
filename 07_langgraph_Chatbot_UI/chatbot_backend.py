@@ -53,11 +53,11 @@ def load_titles():
 
 
 def retrieve_all_threads():
-    all_threads=set()
-    for checkpoint in checkpointer.list(None):
-        all_threads.add(checkpoint.config["configurable"]["thread_id"])
+    all_threads = {}
+    for checkpoint in reversed(list(checkpointer.list(None))):   # oldest first
+        all_threads[checkpoint.config["configurable"]["thread_id"]] = None
 
-    return list(all_threads)
+    return list(all_threads)   # in order of each chat's first message
 
 llm=ChatGoogleGenerativeAI(
     model="gemini-3.1-flash-lite",

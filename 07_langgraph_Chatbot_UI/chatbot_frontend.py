@@ -58,7 +58,7 @@ if "thread_titles" not in st.session_state:
             config = {"configurable": {"thread_id": tid}}
             messages = chatbot.get_state(config).values.get("messages", [])
             if messages:
-                titles[tid] = messages[0].text[:30]
+                titles[tid] = generate_title(messages[0].text)
                 save_title(tid, titles[tid])
 
     st.session_state["thread_titles"] = titles
@@ -90,12 +90,21 @@ if user_input:
     with st.chat_message('user'):
         st.text(user_input)
 
+
+    CONFIG = {
+    "configurable": {"thread_id": st.session_state["thread_id"]},
+    "metadata": {
+        "thread_id": st.session_state["thread_id"],
+    },
+    "run_name": "chat_turn",
+    }
+
     with st.chat_message('assistant'):
         ai_message = st.write_stream(
-            parser.invoke(message_chunk)
+            message_chunk.text
             for message_chunk, meta_data in chatbot.stream(
                 {"messages": [HumanMessage(content=user_input)]},
-                config={"configurable": {"thread_id": st.session_state['thread_id']}},
+                config=CONFIG,
                 stream_mode="messages",
             )
             if message_chunk.text
@@ -105,7 +114,9 @@ if user_input:
 
     current = st.session_state['thread_id']
     if current not in st.session_state["thread_titles"]:
-        st.session_state["thread_titles"][current] = generate_title(user_input)
-        st.rerun()   # show the new title in the sidebar
+        title = generate_title(user_input)
+        st.session_state["thread_titles"][current] = title
+        save_title(current, title)   # without this, the title is lost on reload
+        st.rerun()
 
     # Jab hum LangGraph mein chatbot.stream() call karte hain aur stream_mode="messages" specify karte hain, toh LangGraph graph ki streaming execution start karta hai aur message streaming mechanism configure karta hai. Is mechanism ke under LangGraph ek internal callback handler, jaise StreamMessagesHandler, register karta hai. Saath hi streaming aur callback configuration graph execution ke through RunnableConfig ki madad se us LLM invocation tak propagate hoti hai jo graph ke kisi node ke andar execute ho rahi hoti hai. Jab LangChain ka supported model integration provider se response receive karta hai, toh woh generated message chunks ke liye callback events trigger karta hai. Registered StreamMessagesHandler in events ko listen karta hai aur generated chunks ko capture karta hai. LangGraph execution context se relevant metadata, jaise langgraph_node aur langgraph_step, bhi associate karta hai. Phir LangGraph message chunk aur metadata ko apne streaming mechanism ke through outer iterator tak emit karta hai. Is tarah hum llm.invoke() use karne ke bawajood, supported model integrations ke saath, chatbot.stream() ke outer for loop mein LLM ke individual message chunks receive kar sakte hain.

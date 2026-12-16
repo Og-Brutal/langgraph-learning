@@ -7,3 +7,4 @@ pydantic
 streamlit
 langgraph-checkpoint-sqlite
 langchain-community
+ddgs

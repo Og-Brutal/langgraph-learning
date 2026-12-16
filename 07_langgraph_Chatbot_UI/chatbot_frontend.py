@@ -1,6 +1,6 @@
 import streamlit as st
 from chatbot_backend import chatbot, llm, retrieve_all_threads, save_title, load_titles
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, AIMessage, ToolMessage  
 from langchain_core.output_parsers import StrOutputParser
 import uuid
 
@@ -26,6 +26,7 @@ def load_chat_history(thread_id):
     st.session_state['message_history'] = [
         {"role": "user" if m.type == "human" else "assistant", "content": m.text}
         for m in messages
+        if m.type in ("human", "ai") and m.text      # NEW
     ]
 
 def generate_title(first_message):
@@ -99,16 +100,37 @@ if user_input:
     "run_name": "chat_turn",
     }
 
-    with st.chat_message('assistant'):
-        ai_message = st.write_stream(
-            message_chunk.text
-            for message_chunk, meta_data in chatbot.stream(
+    
+    with st.chat_message("assistant"):
+        status_box = {"box": None}                                          # NEW
+
+        def ai_only_stream():
+            for message_chunk, metadata in chatbot.stream(
                 {"messages": [HumanMessage(content=user_input)]},
                 config=CONFIG,
-                stream_mode="messages",
-            )
-            if message_chunk.text
-        )
+                stream_mode="messages"
+            ):
+                if isinstance(message_chunk, AIMessage):
+                    # NEW: LLM ne tool call kiya to status dikhao
+                    calls = getattr(message_chunk, "tool_call_chunks", None) or message_chunk.tool_calls
+                    for tc in calls:
+                        if tc.get("name"):
+                            label = f"🔧 Using `{tc['name']}`..."
+                            if status_box["box"] is None:
+                                status_box["box"] = st.status(label)
+                            else:
+                                status_box["box"].update(label=label, state="running")
+
+                    # yield only assistant tokens
+                    yield message_chunk.text
+
+                elif isinstance(message_chunk, ToolMessage) and status_box["box"]:   # NEW
+                    status_box["box"].write(f"✅ `{message_chunk.name}` finished")
+
+        ai_message = st.write_stream(ai_only_stream())
+
+        if status_box["box"]:                                               # NEW
+            status_box["box"].update(label="✅ Tools finished", state="complete")
 
     st.session_state['message_history'].append({'role': 'assistant', 'content': ai_message})
 

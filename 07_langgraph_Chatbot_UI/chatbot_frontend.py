@@ -142,3 +142,28 @@ if user_input:
         st.rerun()
 
     # Jab hum LangGraph mein chatbot.stream() call karte hain aur stream_mode="messages" specify karte hain, toh LangGraph graph ki streaming execution start karta hai aur message streaming mechanism configure karta hai. Is mechanism ke under LangGraph ek internal callback handler, jaise StreamMessagesHandler, register karta hai. Saath hi streaming aur callback configuration graph execution ke through RunnableConfig ki madad se us LLM invocation tak propagate hoti hai jo graph ke kisi node ke andar execute ho rahi hoti hai. Jab LangChain ka supported model integration provider se response receive karta hai, toh woh generated message chunks ke liye callback events trigger karta hai. Registered StreamMessagesHandler in events ko listen karta hai aur generated chunks ko capture karta hai. LangGraph execution context se relevant metadata, jaise langgraph_node aur langgraph_step, bhi associate karta hai. Phir LangGraph message chunk aur metadata ko apne streaming mechanism ke through outer iterator tak emit karta hai. Is tarah hum llm.invoke() use karne ke bawajood, supported model integrations ke saath, chatbot.stream() ke outer for loop mein LLM ke individual message chunks receive kar sakte hain.
+
+
+
+
+    # ================= stream_mode="messages" =================
+# Ye mode sirf MESSAGES stream karta hai, state ke baqi variables nahi.
+#
+# Sirf AI ke message nahi aate, balke nodes se paida hone wale
+# saare NAYE messages aate hain:
+#   - LLM node se AIMessageChunk (token by token)
+#   - ToolNode se ToolMessage (ek saath poora)
+#   - Kisi bhi node se return hua naya message (chahe us mein LLM na ho)
+#
+# Jo messages pehle se state mein hain, wo dobara stream nahi hote.
+# Input wala HumanMessage bhi aam tor par nazar nahi aata.
+#
+# UI mein sirf AI ka jawab dikhana ho to filter lagayein:
+#   if isinstance(message_chunk, AIMessage):
+#       yield message_chunk.text
+# (AIMessageChunk, AIMessage ki hi subclass hai, is liye ye check chalta hai)
+#
+# Dusre modes:
+#   "updates" -> har node ne jo return kiya, sirf wo
+#   "values"  -> har step ke baad poori state
+# ===========================================================

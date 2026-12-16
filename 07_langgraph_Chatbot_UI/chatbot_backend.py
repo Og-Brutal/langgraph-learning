@@ -5,6 +5,9 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph.message import add_messages
 from dotenv import load_dotenv
+from langgraph.prebuilt import tool_node, tools_condition
+from langchain_core.tools import tool
+from langchain_community.tools import DuckDuckGoSearchRun
 import sqlite3
 load_dotenv()
 
